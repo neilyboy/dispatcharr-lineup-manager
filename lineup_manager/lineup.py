@@ -233,12 +233,19 @@ class Curator:
                 continue
             with transaction.atomic():
                 group, _ = ChannelGroup.objects.get_or_create(name=spec["name"])
-                existing = {cs.stream_id: cs.channel for cs in ChannelStream.objects
-                            .filter(channel__channel_group=group, order=0).select_related("channel")}
+                # Keep each channel's id (players hold it) even when its primary stream changes.
+                existing = {}
+                for cs in (ChannelStream.objects.filter(channel__channel_group=group)
+                           .select_related("channel").order_by("-order")):
+                    existing[cs.stream_id] = cs.channel
+                used = set()
                 num = float(spec.get("start", 1000))
                 rows, new, old = [], [], []
                 for c in chans:
-                    ch = existing.pop(c["streams"][0].id, None) or Channel(channel_group=group)
+                    ch = next((existing[st.id] for st in c["streams"]
+                               if st.id in existing and existing[st.id].id not in used), None) or Channel(channel_group=group)
+                    if ch.pk:
+                        used.add(ch.id)
                     ch.name, ch.tvg_id, ch.channel_number = c["name"], c["tvg_id"] or None, num
                     ch.epg_data = self.epg_for(c["tvg_id"]) or ch.epg_data
                     ch.logo = self.logo_for(c["logo"]) or ch.logo
