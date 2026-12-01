@@ -5,6 +5,7 @@
   "groups": [
     {"name": "Locals", "start": 2, "sources": [ "^(US|USA)\\s*(\\|\\s*)?(Local\\b|.*Locals)" ], "include": "YOUR_CITY|YOUR_CALL_LETTERS"},
     {"name": "Cameras", "start": 90, "merge": false, "sources": [ "^cameras?$" ]},
+    {"name": "Radio", "start": 80000, "merge": false, "sources": [ "^radio\\b", "internet radio", "sirius", "^CA\\s*\\|\\s*radio" ]},
     {"name": "Sports", "start": 100, "sources": [ "^(US|USA)\\s*\\|\\s*Sports\\b" ]},
     {"name": "News", "start": 400, "sources": [ "^(US|USA)\\s*\\|\\s*News" ]},
     {"name": "Entertainment", "start": 500, "sources": [ "^(US|USA)\\s*\\|\\s*Entertainment" ]},
@@ -25,8 +26,8 @@
     {"name": "Soccer", "start": 9000, "merge": false, "sources": [ "^(US|USA|Sports|LIVE)\\s*\\|.*(mls|nwsl|soccer|epl|premier|champions|efl|bundesliga|la ?liga|serie a|fanatiz)" ]},
     {"name": "Fights & PPV", "start": 10500, "merge": false, "sources": [ "ppv|pay-?per|ufc|fight|wrestling|boxing" ]},
     {"name": "ESPN+", "start": 12000, "merge": false, "sources": [ "espn" ]},
-    {"name": "Sports Events", "start": 15000, "merge": false, "sources": [ "^(Sports|SPORTS|LIVE|Live)\\s*\\|", "^(US|USA)\\s*\\|.*(sport|event|ppv|game|league|racing|golf|tennis|nascar|f1|olympic|peacock|paramount|dazn|prime|flo|nfhs|big ?ten|sec\\b|acc\\b|fox one|victory|fubo)", "^24/7 (sports|motor)" ]},
-    {"name": "24/7 Channels", "start": 40000, "merge": false, "sources": [ "^24/7", "^EN\\s*✦", "^EN\\s*\\|", "^4K", "christmas", "relaxation", "ambiance" ]},
+    {"name": "Sports Events", "start": 15000, "merge": false, "sources": [ "^(Sports|SPORTS|LIVE|Live)\\s*\\|", "^(US|USA)\\s*\\|.*(sport|event|ppv|game|league|racing|golf|tennis|nascar|f1|olympic|peacock|paramount|dazn|prime|flo|nfhs|big ?ten|sec\\b|acc\\b|fox one|victory|fubo)", "^24/7 (sports|motor)", "^flosports", "^sports mix", "^(USA?|CA)\\s+(ahl|major league soccer|ufl|canadian football)", "^UK\\s+(national league|efl|football|fa |premier league|rugby|scottish|betfred|league of ireland)" ]},
+    {"name": "24/7 Channels", "start": 40000, "merge": false, "sources": [ "^24/7", "^EN\\s*✦", "^EN\\s*\\|", "^4K", "christmas", "relaxation", "ambiance", "^OnePlay\\s*\\|" ], "skip_groups": "\\((ES)\\)"},
     {"name": "More US", "start": 1300, "sources": [ "^(US|USA)\\s*\\|" ], "skip_groups": "local|locals|univision|telemundo|galavision|unimas|international"}
   ]
 }

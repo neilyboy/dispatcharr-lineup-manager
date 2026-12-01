@@ -31,6 +31,7 @@ ALIASES = ((re.compile(r"\s*&\s*"), " and "), (re.compile(r"\bnational geographi
 INVISIBLE = re.compile("[\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]")
 # West/Pacific feeds run 3 hours behind, so they never back up the East/national feed; "(East)" is the plain feed.
 WEST = re.compile(r"[(\[]\s*(west|pacific|pt)\s*[)\]]|\bpacific\s*$", re.I)
+RADIO = re.compile(r"\bradio\b|sirius", re.I)
 EAST = re.compile(r"[(\[]\s*(east|et)\s*[)\]]", re.I)
 
 
@@ -187,8 +188,9 @@ class Curator:
             return self._index
         from apps.channels.models import Stream
         self.group_names = {g.id: g.name.lower() for g in all_groups}
+        # Radio is audio only, so it never backs up a TV channel.
         ok = {g.id for g in all_groups if not self.foreign(g.name, group=True)
-              and not (self.skip and self.skip.search(g.name))}
+              and not (self.skip and self.skip.search(g.name)) and not RADIO.search(g.name)}
         self._index = defaultdict(lambda: defaultdict(list))
         for s in (Stream.objects.filter(m3u_account__is_active=True, is_stale=False, channel_group_id__in=ok)
                   .only("id", "name", "tvg_id", "m3u_account_id", "channel_group_id").iterator(chunk_size=5000)):
