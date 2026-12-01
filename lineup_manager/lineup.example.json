@@ -5,7 +5,7 @@
   "groups": [
     {"name": "Locals", "start": 2, "sources": [ "^(US|USA)\\s*(\\|\\s*)?(Local\\b|.*Locals)" ], "include": "YOUR_CITY|YOUR_CALL_LETTERS"},
     {"name": "Cameras", "start": 90, "merge": false, "sources": [ "^cameras?$" ]},
-    {"name": "Radio", "start": 80000, "merge": false, "sources": [ "^radio\\b", "internet radio", "sirius", "^CA\\s*\\|\\s*radio" ]},
+    {"name": "Radio", "start": 80000, "merge": false, "any_country": true, "sources": [ "^radio\\b", "internet radio", "sirius", "^CA\\s*\\|\\s*radio" ]},
     {"name": "Sports", "start": 100, "sources": [ "^(US|USA)\\s*\\|\\s*Sports\\b" ]},
     {"name": "News", "start": 400, "sources": [ "^(US|USA)\\s*\\|\\s*News" ]},
     {"name": "Entertainment", "start": 500, "sources": [ "^(US|USA)\\s*\\|\\s*Entertainment" ]},
