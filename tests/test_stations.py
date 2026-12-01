@@ -78,3 +78,15 @@ class NationalTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ForeignNameTest(unittest.TestCase):
+    def test_country_names_lead_group(self):
+        from lineup_manager.lineup import Curator
+        c = Curator({"countries": "US|USA|UK|GB", "groups": []})
+        for g in ("Australia | Bar TV", "Brazil Locals", "India - \u092d\u093e\u0930\u0924", "Turkey", "EX-YU General", "CANADIAN TV", "Philippine", "AUSTRALIAN TV", "CAR | Sports", "IRE| GAA (Live)", "Dominican Republic"):
+            self.assertTrue(c.foreign(g, group=True), g)
+        for g in ("Christmas | 2026", "24/7 Comedy", "OnePlay | Anime", "INTERNET RADIO", "UK FA CUP", "USA AHL", "Latest Movies"):
+            self.assertFalse(c.foreign(g, group=True), g)
+        self.assertFalse(Curator({"countries": "US|CA", "groups": []}).foreign("Canada | Movies", group=True))
+

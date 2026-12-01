@@ -18,10 +18,25 @@ PREFIX = re.compile(r"^\s*(us|usa|united states|uk|ca|au)\s*[:|\-]?\s+", re.I)
 # "IL | Springfield | CBS" aren't mistaken for Israel.
 CODE = re.compile(r"^\s*([A-Z]{2,4})\s*:")
 GROUP_CODE = re.compile(r"^\s*([A-Z]{2,4})\s*[:|]")
+# Groups named "Australia | Bar TV", "Brazil Locals", "India - भारत": the country leads the name.
+NAME_CODES = {"australia": "AU", "australian": "AU", "brazilian": "BR", "italian": "IT", "puerto rico": "PR", "canada": "CA", "canadian": "CA", "india": "IN", "indian": "IN", "mexico": "MX",
+              "france": "FR", "french": "FR", "germany": "DE", "deutschland": "DE", "german": "DE", "spain": "ES",
+              "españa": "ES", "spanish": "ES", "italy": "IT", "italia": "IT", "portugal": "PT", "brazil": "BR",
+              "brasil": "BR", "netherlands": "NL", "dutch": "NL", "ireland": "IE", "irish": "IE", "new zealand": "NZ",
+              "philippines": "PH", "philippine": "PH", "filipino": "PH", "jamaica": "JM", "caribbean": "JM", "carib": "JM"}
+COUNTRY_NAME = re.compile(r"^\W*(" + "|".join(sorted(NAME_CODES, key=len, reverse=True)) + r"|turkey|türkiye|turkish|arab|arabic"
+                          r"|china|chinese|ex-?yu|romania|românia|africa|african|russia|russian|poland|polska|polish"
+                          r"|argentina|hungary|croatia|vietnam|vietnamese|bulgaria|latin|latino|peru|chile|greece|greek"
+                          r"|indonesia|indonesian|iran|persian|czech|czechia|israel|pakistan|colombia|denmark|switzerland"
+                          r"|korea|korean|japan|japanese|thai|thailand|sweden|norway|finland|belgium|austria|albania"
+                          r"|serbia|bosnia|slovenia|slovakia|ukraine|malaysia|bangladesh|sri lanka|nepal|afghan|kurdish"
+                          r"|somali|ethiopia|nigeria|ghana|kenya|haiti|venezuela|ecuador|bolivia|uruguay|paraguay|cuba"
+                          r"|egypt|morocco|algeria|tunisia|iraq|syria|lebanon|saudi|emirates|armenia|macedonia|cyprus"
+                          r"|hong kong|taiwan|lebanese|pakistani|malta|dominican|república|costa rica|honduras|guatemala|el salvador|nicaragua|panam[aá]|afghanistan|singapore|azerbaijan|united arab emirates|south africa|tajikistan|punjabi|tamil|telugu|hindi|urdu|bengali|malayalam|portuguese)\b", re.I)
 COUNTRY_CODES = set("""AD AE AF AL AM AO AR AT AU AZ BA BD BE BG BH BO BR BY CA CH CL CN CO CR CU CY CZ DE DK DO DZ
 EC EE EG ES ET FI FR GB GE GH GR GT HK HN HR HT HU ID IE IL IN IQ IR IS IT JM JO JP KE KR KW KZ LB LK LT LU LV LY MA MK
 MT MX MY NG NI NL NO NP NZ OM PA PE PH PK PL PR PS PT PY QA RO RS RU SA SE SG SI SK SN SV SY TH TN TR TW TZ UA UG UK US
-UY UZ VE VN YE ZA USA GER FRA ESP ITA POR POL NED SWE NOR DEN FIN TUR ARA RUS BRA ARG MEX IND PAK EXYU AFR CAN AUS""".split())
+UY UZ VE VN YE ZA USA GER FRA ESP ITA POR POL NED SWE NOR DEN FIN TUR ARA RUS BRA ARG MEX IND PAK EXYU AFR CAN AUS IRE CAR""".split())
 EMPTY_EVENT = re.compile(r"no events?\b|no games?\b|off ?air|^[^:]*:\s*$|\(209\d", re.I)
 ADD_BACK_START = 80000
 
@@ -108,8 +123,13 @@ class Curator:
         self._index, self.group_names = None, {}
 
     def foreign(self, name, group=False):
-        m = (GROUP_CODE if group else CODE).match(name or "") if self.allowed else None
-        return bool(m) and m.group(1) in COUNTRY_CODES and m.group(1) not in self.allowed
+        if not self.allowed:
+            return False
+        m = (GROUP_CODE if group else CODE).match(name or "")
+        if m and m.group(1) in COUNTRY_CODES:
+            return m.group(1) not in self.allowed
+        n = group and COUNTRY_NAME.match(name or "")
+        return bool(n) and NAME_CODES.get(n.group(1).lower(), "??") not in self.allowed
 
     def claim(self, spec, all_groups):
         pats = [re.compile(p, re.I) for p in spec["sources"]]

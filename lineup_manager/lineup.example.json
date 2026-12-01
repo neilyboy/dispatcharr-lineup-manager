@@ -28,6 +28,7 @@
     {"name": "ESPN+", "start": 12000, "merge": false, "sources": [ "espn" ]},
     {"name": "Sports Events", "start": 15000, "merge": false, "sources": [ "^(Sports|SPORTS|LIVE|Live)\\s*\\|", "^(US|USA)\\s*\\|.*(sport|event|ppv|game|league|racing|golf|tennis|nascar|f1|olympic|peacock|paramount|dazn|prime|flo|nfhs|big ?ten|sec\\b|acc\\b|fox one|victory|fubo)", "^24/7 (sports|motor)", "^flosports", "^sports mix", "^(USA?|CA)\\s+(ahl|major league soccer|ufl|canadian football)", "^UK\\s+(national league|efl|football|fa |premier league|rugby|scottish|betfred|league of ireland)" ]},
     {"name": "24/7 Channels", "start": 40000, "merge": false, "sources": [ "^24/7", "^EN\\s*✦", "^EN\\s*\\|", "^4K", "christmas", "relaxation", "ambiance", "^OnePlay\\s*\\|" ], "skip_groups": "\\((ES)\\)"},
-    {"name": "More US", "start": 1300, "sources": [ "^(US|USA)\\s*\\|" ], "skip_groups": "local|locals|univision|telemundo|galavision|unimas|international"}
+    {"name": "More US", "start": 1300, "sources": [ "^(US|USA)\\s*\\|" ], "skip_groups": "local|locals|univision|telemundo|galavision|unimas|international"},
+    {"name": "More", "start": 90000, "sources": [ "." ], "skip_groups": "international|low ?bw|low bandwidth|telemundo|univision|galavision|unimas|\\((ES)\\)"}
   ]
 }
