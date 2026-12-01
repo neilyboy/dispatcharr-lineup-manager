@@ -43,6 +43,19 @@ class StationParserTests(unittest.TestCase):
 
 
 class NationalTests(unittest.TestCase):
+    def test_dash_market_format(self):
+        row = parse_station_name("US : CBS - IL - PEORIA (WMBD)")
+        self.assertEqual((row["state"], row["city"], row["call"], row["network"]), ("IL", "Peoria", "WMBD", "CBS"))
+        self.assertEqual(row["station_key"], parse_station_name("IL | Peoria | CBS WMBD")["station_key"])
+
+    def test_fuzzy_merge_keys(self):
+        from lineup_manager.lineup import name_key, station_merge_key
+        self.assertEqual(name_key("CA: DAYSTAR TV"), name_key("Daystar"))
+        self.assertEqual(name_key("US: National Geographic West"), name_key("Nat Geo West"))
+        self.assertEqual(name_key("A&E HD"), name_key("US: A and E"))
+        self.assertNotEqual(name_key("Nat Geo West"), name_key("Nat Geo"))
+        self.assertEqual(station_merge_key("US : CBS - IL - PEORIA (WMBD)"), station_merge_key("US CBS 31 (WMBD) Peoria"))
+
     def test_english_networks_only(self):
         from lineup_manager.stations import ENGLISH_NETWORKS, network_for
         self.assertIn(network_for("TX | Austin | CBS KEYE"), ENGLISH_NETWORKS)

@@ -13,11 +13,13 @@ CALL = r"([KW][A-Z]{2,3}(?:-[A-Z0-9]+)?)"
 NETWORK = r"(?:ABC|CBS|NBC|FOX|PBS|CW|MY|IND|Telemundo|Univision|Unimas|Galavision)"
 PIPE_MARKET_PIPE = re.compile(r"^" + STATE + r"\s*\|\s*([^|]+?)\s*\|\s*.*\b" + CALL + r"\s*$", re.I)
 PIPE_MARKET_INLINE = re.compile(r"^" + STATE + r"\s*\|\s*(.*?)\s+\b" + NETWORK + r"\b.*\b" + CALL + r"\s*$", re.I)
+# "US : CBS - IL - PEORIA (WMBD)"
+DASH_MARKET = re.compile(r"^(?:US|USA)?\s*:?\s*" + NETWORK + r"\s*-\s*" + STATE + r"\s*-\s*(.+?)\s*\(" + CALL + r"\)", re.I)
 PAREN_CALL_CITY = re.compile(r"\(" + CALL + r"\)\s*(.+)$", re.I)
 BRACKET_CITY_STATE = re.compile(r"\[([A-Za-z ._]+?)_([A-Z]{2})\]\s*(?:[A-Z]+-)?([KW][A-Z]{2,3})?", re.I)
 NETWORK_RE = re.compile(r"\b(ABC|CBS|NBC|FOX|PBS|CW|MY|IND|Telemundo|Univision|Unimas|Galavision)\b", re.I)
 NETWORK_CHANNEL_RE = re.compile(r"\b(?:ABC|CBS|NBC|FOX|PBS|CW|MY|IND|Telemundo|Univision|Unimas|Galavision)\s+(\d+(?:/\d+)?)\b", re.I)
-US_LOCAL_GROUP = re.compile(r"^(US|USA)\s*\|\s*(Local\b|.*Locals)", re.I)
+US_LOCAL_GROUP = re.compile(r"^(US|USA)\s*(\|\s*)?(Local\b|.*Locals)", re.I)
 
 
 def clean_city(value):
@@ -60,6 +62,13 @@ def parse_station_name(name, variants=()):
             parser = "state-market"
             break
 
+    if not call:
+        for text in texts:
+            match = DASH_MARKET.match(text.strip())
+            if match:
+                state, city, call = match.group(1).upper(), clean_city(match.group(2)), match.group(3).upper()
+                parser = "dash-market"
+                break
     if not call:
         for text in texts:
             match = BRACKET_CITY_STATE.search(text.strip())

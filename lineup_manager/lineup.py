@@ -7,6 +7,11 @@ Only channels in the groups the lineup owns are touched, so manually added group
 import functools, re
 from collections import defaultdict
 
+try:
+    from .stations import parse_station_name
+except ImportError:
+    from stations import parse_station_name
+
 JUNK = re.compile(r"\b(hd|fhd|uhd|4k|sd|hevc|h265|lb|hb|backup|alt|alternative|\(.*?\)|\[.*?\])\b", re.I)
 PREFIX = re.compile(r"^\s*(us|usa|united states|uk|ca|au)\s*[:|\-]?\s+", re.I)
 # "DE: RTL" on streams, "AR | beIN" on groups. Streams only count "XX:" so US state locals like
@@ -21,8 +26,31 @@ EMPTY_EVENT = re.compile(r"no events?\b|no games?\b|off ?air|^[^:]*:\s*$|\(209\d
 ADD_BACK_START = 80000
 
 
+ALIASES = ((re.compile(r"\s*&\s*"), " and "), (re.compile(r"\bnational geographic\b", re.I), "nat geo"),
+           (re.compile(r"\s+(tv|channel|network)\s*$", re.I), ""))
+# Free/FAST copies are kept as last-resort backups only.
+FAST = re.compile(r"^\s*(plex|xumo|pluto|tubi|stirr|roku|samsung|vizio|lg|amazon us|local now|distro)\b", re.I)
+
+
 def name_key(name):
-    return re.sub(r"[^a-z0-9]+", "", JUNK.sub(" ", PREFIX.sub("", name or "")).lower())
+    n = JUNK.sub(" ", PREFIX.sub("", name or ""))
+    for rx, rep in ALIASES:
+        n = rx.sub(rep, n.strip())
+    return re.sub(r"[^a-z0-9]+", "", n.lower())
+
+
+def stream_keys(s, local):
+    t = tvg_key(s.tvg_id)
+    return [k for k in ("t:" + t if t else "", "n:" + name_key(s.name), station_merge_key(s.name) if local else "")
+            if len(k) > 4]
+
+
+def station_merge_key(name):
+    """Network + call sign for local affiliates, so "US CBS 31 (WMBD) Peoria" and "IL | Peoria | CBS WMBD" merge."""
+    p = parse_station_name(name)
+    if not p.get("call") or p.get("network") in (None, "", "Other"):
+        return ""
+    return f"s:{p['network']}:{p['station_key']}".lower()
 
 
 def tvg_key(t):
@@ -53,6 +81,7 @@ class Curator:
         self.own = {g["name"] for g in cfg.get("groups", [])}
         self.claimed = set()
         self.epg = {}
+        self._index, self.group_names = None, {}
 
     def foreign(self, name, group=False):
         m = (GROUP_CODE if group else CODE).match(name or "") if self.allowed else None
@@ -93,8 +122,9 @@ class Curator:
             return i
         seen = {}
         if spec.get("merge", True):
+            local = {g.id for g in groups if "local" in g.name.lower()}
             for i, s in enumerate(streams):
-                for k in filter(None, ("t:" + tvg_key(s.tvg_id) if tvg_key(s.tvg_id) else "", "n:" + name_key(s.name))):
+                for k in stream_keys(s, s.channel_group_id in local):
                     if k in seen:
                         parent[find(i)] = find(seen[k])
                     else:
@@ -107,12 +137,43 @@ class Curator:
             if len({s.m3u_account_id for s in members}) < spec.get("min_providers", 1):
                 continue
             members.sort(key=lambda s: (rank.get(s.m3u_account_id, 99), s.id))
+            if spec.get("merge", True) and spec.get("backups", True):
+                members += self.backups(members, rank, all_groups)
             names = sorted({PREFIX.sub("", s.name).strip() for s in members}, key=lambda n: (len(n), n))
             tvg = next((s.tvg_id for s in members if tvg_key(s.tvg_id)), "")
             out.append({"name": names[0], "tvg_id": tvg, "logo": next((s.logo_url for s in members if s.logo_url), ""),
                         "streams": members})
         out.sort(key=lambda c: natural(c["name"]))
         return [g.name for g in groups], out
+
+    def backups(self, members, rank, all_groups):
+        """Same channel from providers missing in this cluster, found in any of their non-foreign groups."""
+        idx = self.backup_index(all_groups)
+        have = {s.m3u_account_id for s in members}
+        local = any("local" in self.group_names.get(s.channel_group_id, "") for s in members)
+        found = {}
+        for s in members:
+            for k in stream_keys(s, local):
+                for acct, cands in idx.get(k, {}).items():
+                    if acct not in have and acct not in found and len(cands) <= 6:
+                        found[acct] = min(cands, key=lambda c: (bool(FAST.search(c.name or "")), c.id))
+        return sorted(found.values(), key=lambda c: (bool(FAST.search(c.name or "")), rank.get(c.m3u_account_id, 99), c.id))
+
+    def backup_index(self, all_groups):
+        if self._index is not None:
+            return self._index
+        from apps.channels.models import Stream
+        self.group_names = {g.id: g.name.lower() for g in all_groups}
+        ok = {g.id for g in all_groups if not self.foreign(g.name, group=True)
+              and not (self.skip and self.skip.search(g.name))}
+        self._index = defaultdict(lambda: defaultdict(list))
+        for s in (Stream.objects.filter(m3u_account__is_active=True, is_stale=False, channel_group_id__in=ok)
+                  .only("id", "name", "tvg_id", "m3u_account_id", "channel_group_id").iterator(chunk_size=5000)):
+            if self.foreign(s.name):
+                continue
+            for k in stream_keys(s, "local" in self.group_names.get(s.channel_group_id, "")):
+                self._index[k][s.m3u_account_id].append(s)
+        return self._index
 
     def epg_for(self, tvg):
         from apps.epg.models import EPGData
