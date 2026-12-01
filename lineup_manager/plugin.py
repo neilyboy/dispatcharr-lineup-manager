@@ -106,7 +106,29 @@ class Plugin:
                             log.warning("Local channels by ZIP: %s", e)
         return lineup.with_add_backs(cfg, (settings.get("add_back") or "").splitlines())
 
+    def after_provider_refresh(self, settings, log, progress, data_dir):
+        """Providers refresh one after another, so wait for the last one and build once."""
+        import time
+        d = data_dir or "/tmp"
+        os.makedirs(d, exist_ok=True)
+        mark, token = os.path.join(d, ".provider-refresh"), str(time.time())
+        with open(mark, "w") as f:
+            f.write(token)
+        time.sleep(90)
+        with open(mark) as f:
+            if f.read() != token:
+                return {"status": "ok", "message": "Another provider refreshed since; that run rebuilds."}
+        return self.refresh(settings, log, progress, data_dir)
+
     def refresh(self, settings, log, progress=lambda p, m: None, data_dir=None):
+        import fcntl
+        d = data_dir or "/tmp"
+        os.makedirs(d, exist_ok=True)
+        with open(os.path.join(d, ".rebuild.lock"), "w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)  # one rebuild at a time (schedule, provider refresh, button)
+            return self._refresh(settings, log, progress, data_dir)
+
+    def _refresh(self, settings, log, progress=lambda p, m: None, data_dir=None):
         if settings.get("sync_limits"):
             sync_limits(log)
         summary = lineup.Curator(self.lineup_cfg(settings, data_dir, log), log).run(apply=True, progress=progress)
@@ -162,6 +184,11 @@ class Plugin:
             verb = "Built" if action == "apply" else "Would build"
             return {"status": "ok", "message": f"{verb} {total} channels in {len(summary)} groups{nat['text']}.", "groups": summary,
                     "national_locals": nat.get("groups", []), "_dispatcharr": {"refresh": "ui"}}
+
+        if action == "on_m3u_refresh":
+            if not settings.get("rebuild_on_refresh", True):
+                return {"status": "ok", "message": "Rebuild after provider refresh is off."}
+            return self.after_provider_refresh(settings, log, progress, context.get("data_dir"))
 
         if action == "refresh":
             return {**self.refresh(settings, log, progress, context.get("data_dir")), "_dispatcharr": {"refresh": "ui"}}

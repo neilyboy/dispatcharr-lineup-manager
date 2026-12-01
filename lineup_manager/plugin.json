@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Lineup Manager",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "One clean guide from all your providers (same channels merged with failover), a report of everything left out with one-line add-back, and friends & family logins with expiry dates.",
   "author": "dispatcharr-lineup-manager contributors",
   "help_url": "https://github.com/neilyboy/dispatcharr-lineup-manager",
@@ -161,6 +161,14 @@
       "type": "number",
       "default": 2,
       "section": "sec_schedule"
+    },
+    {
+      "id": "rebuild_on_refresh",
+      "label": "Rebuild after provider refresh",
+      "type": "boolean",
+      "default": true,
+      "section": "sec_schedule",
+      "help_text": "Rebuilds the lineup about 90 seconds after the last provider finishes refreshing, so new or renamed streams get their backups right away."
     }
   ],
   "actions": [
@@ -225,6 +233,15 @@
       "id": "schedule",
       "label": "Turn on schedule",
       "description": "Rebuilds the lineup and checks expiries on the interval set under Schedule."
+    },
+    {
+      "id": "on_m3u_refresh",
+      "label": "Rebuild after provider refresh",
+      "async": true,
+      "events": [
+        "m3u_refresh"
+      ],
+      "description": "Runs by itself after each provider refresh when 'Rebuild after provider refresh' is on."
     }
   ]
 }

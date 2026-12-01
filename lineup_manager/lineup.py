@@ -4,7 +4,7 @@ Streams that are the same channel (same tvg-id or same cleaned-up name) across p
 channel with every provider's stream attached as failovers, ordered by each provider's stream limit.
 Only channels in the groups the lineup owns are touched, so manually added groups are left alone.
 """
-import functools, re
+import functools, re, unicodedata
 from collections import defaultdict
 
 try:
@@ -27,13 +27,36 @@ ADD_BACK_START = 80000
 
 
 ALIASES = ((re.compile(r"\s*&\s*"), " and "), (re.compile(r"\bnational geographic\b", re.I), "nat geo"),
-           (re.compile(r"\s+(tv|channel|network)\s*$", re.I), ""))
+           (re.compile(r"\s+east$", re.I), ""), (re.compile(r"\s+(tv|channel|network)\s*$", re.I), ""))
+INVISIBLE = re.compile("[\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]")
+# West/Pacific feeds run 3 hours behind, so they never back up the East/national feed; "(East)" is the plain feed.
+WEST = re.compile(r"[(\[]\s*(west|pacific|pt)\s*[)\]]|\bpacific\s*$", re.I)
+EAST = re.compile(r"[(\[]\s*(east|et)\s*[)\]]", re.I)
+
+
+def clean(name):
+    """Superscript tags (ᶠʰᵈ) become plain letters; invisible padding goes."""
+    return INVISIBLE.sub("", unicodedata.normalize("NFKC", name or ""))
+
+
+def quality(name):
+    n = clean(name).lower()
+    for q, rx in ((3, r"\b(4k|uhd|2160p?)\b"), (2, r"\b(fhd|1080[pi]?)\b"), (1, r"\b(hd|720p)\b"), (-1, r"\b(sd|480p|576p)\b")):
+        if re.search(rx, n):
+            return q
+    return 0
+
+
+def order_key(s, rank):
+    """SD after everything; then provider order; within a provider the sharper copy first (4K counts as FHD)."""
+    q = quality(s.name)
+    return (q < 0, bool(FAST.search(s.name or "")), rank.get(s.m3u_account_id, 99), -min(q, 2), s.id)
 # Free/FAST copies are kept as last-resort backups only.
 FAST = re.compile(r"^\s*(plex|xumo|pluto|tubi|stirr|roku|samsung|vizio|lg|amazon us|local now|distro)\b", re.I)
 
 
 def name_key(name):
-    n = JUNK.sub(" ", PREFIX.sub("", name or ""))
+    n = JUNK.sub(" ", PREFIX.sub("", EAST.sub(" ", WEST.sub(" west ", clean(name)))))
     for rx, rep in ALIASES:
         n = rx.sub(rep, n.strip())
     return re.sub(r"[^a-z0-9]+", "", n.lower())
@@ -47,7 +70,7 @@ def stream_keys(s, local):
 
 def station_merge_key(name):
     """Network + call sign for local affiliates, so "US CBS 31 (WMBD) Peoria" and "IL | Peoria | CBS WMBD" merge."""
-    p = parse_station_name(name)
+    p = parse_station_name(clean(name))
     if not p.get("call") or p.get("network") in (None, "", "Other"):
         return ""
     return f"s:{p['network']}:{p['station_key']}".lower()
@@ -136,7 +159,7 @@ class Curator:
         for members in clusters.values():
             if len({s.m3u_account_id for s in members}) < spec.get("min_providers", 1):
                 continue
-            members.sort(key=lambda s: (rank.get(s.m3u_account_id, 99), s.id))
+            members.sort(key=lambda s: order_key(s, rank))
             if spec.get("merge", True) and spec.get("backups", True):
                 members += self.backups(members, rank, all_groups)
             names = sorted({PREFIX.sub("", s.name).strip() for s in members}, key=lambda n: (len(n), n))
@@ -156,8 +179,8 @@ class Curator:
             for k in stream_keys(s, local):
                 for acct, cands in idx.get(k, {}).items():
                     if acct not in have and acct not in found and len(cands) <= 6:
-                        found[acct] = min(cands, key=lambda c: (bool(FAST.search(c.name or "")), c.id))
-        return sorted(found.values(), key=lambda c: (bool(FAST.search(c.name or "")), rank.get(c.m3u_account_id, 99), c.id))
+                        found[acct] = min(cands, key=lambda c: order_key(c, rank))
+        return sorted(found.values(), key=lambda c: order_key(c, rank))
 
     def backup_index(self, all_groups):
         if self._index is not None:

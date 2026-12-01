@@ -56,6 +56,16 @@ class NationalTests(unittest.TestCase):
         self.assertNotEqual(name_key("Nat Geo West"), name_key("Nat Geo"))
         self.assertEqual(station_merge_key("US : CBS - IL - PEORIA (WMBD)"), station_merge_key("US CBS 31 (WMBD) Peoria"))
 
+    def test_names_feeds_and_quality(self):
+        from lineup_manager.lineup import name_key, quality
+        self.assertEqual(name_key("US: AMC ᶠʰᵈ"), name_key("AMC"))
+        self.assertEqual(name_key("ESPN\u200b"), name_key("ESPN"))
+        self.assertEqual(name_key("HBO East"), name_key("HBO"))
+        self.assertEqual(name_key("HBO (East) HD"), name_key("HBO"))
+        self.assertNotEqual(name_key("HBO (West)"), name_key("HBO"))
+        self.assertEqual(name_key("HBO (Pacific)"), name_key("HBO West"))
+        self.assertEqual([quality(n) for n in ("A ᶠʰᵈ", "A HD", "A 4K", "A SD", "A")], [2, 1, 3, -1, 0])
+
     def test_english_networks_only(self):
         from lineup_manager.stations import ENGLISH_NETWORKS, network_for
         self.assertIn(network_for("TX | Austin | CBS KEYE"), ENGLISH_NETWORKS)
